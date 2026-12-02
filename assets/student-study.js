@@ -1,3 +1,4 @@
+import {mountTradeChartViewer} from './trade-chart-viewer.js?v=20261202a';
 import {createPersonalStudy} from './student-personal-study.js?v=20261117e';
 const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 export const normalizeSearch = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -63,6 +64,7 @@ const external = (url, label) => safeLink(url) ? '<a class="study-button seconda
 export function mountStudentStudy(options) {
   const {root, home, sessionsRoot, reviewsSection, getData, completeReview, completeSession, signedImage, liveAvailable, watchCard, loadMaterials, recordReviewRead, savePreference, onError} = options;
   const filters = {search: '', format: '', status: '', instrument: '', topic: '', favorites: false};
+  let removeChartViewer = null;
   let limit = 12, ready = false, current = null, lastTrigger = null, renderVersion = 0, imageVersion = 0;
   const imageCache = new Map();
   const storageKey = suffix => 'francotrades:study:' + getData().userId + ':' + suffix;
@@ -171,6 +173,7 @@ export function mountStudentStudy(options) {
   dialog.querySelector('[data-close]').addEventListener('click', close);
   dialog.addEventListener('click', event => { if (event.target === dialog && (event.clientX < dialog.getBoundingClientRect().left || event.clientX > dialog.getBoundingClientRect().right || event.clientY < dialog.getBoundingClientRect().top || event.clientY > dialog.getBoundingClientRect().bottom)) close(); });
   dialog.addEventListener('close', () => {
+    removeChartViewer?.(); removeChartViewer = null; dialog.classList.remove('study-chart-dialog');
     current = null; imageVersion++; detail.replaceChildren();
     document.body.classList.remove('study-dialog-open');
     const reference = lastTrigger?.getAttribute('data-open');
@@ -239,6 +242,8 @@ export function mountStudentStudy(options) {
   async function openReview(key) {
     const item = items().find(candidate => reviewKey(candidate) === key); if (!item) return false;
     showView('tradeReviewsSection');
+    removeChartViewer?.(); removeChartViewer = null;
+    dialog.classList.toggle('study-chart-dialog', item.type === 'analysis');
     current = {kind: 'review', key}; write('last-review', key); showDialog();
     const version = ++imageVersion;
     dialog.querySelector('[data-kind]').textContent = item.type === 'video' ? 'Revisão em vídeo' : 'Revisão com imagem';
@@ -253,17 +258,7 @@ export function mountStudentStudy(options) {
     personal.mountEditor(detail.querySelector('[data-personal-editor]'), item.type, item.id);
     const media = detail.querySelector('[data-media]');
     if (item.type === 'video') renderVideo(media, item.youtube_url, item.titulo);
-    else if (item.image_path) {
-      media.innerHTML = '<p>Carregando imagem…</p>';
-      image(item.image_path).then(url => {
-      if (version !== imageVersion || !dialog.open) return;
-      media.innerHTML = safeLink(url) ? '<button class="study-text-button" type="button" data-zoom aria-pressed="false">Ampliar imagem</button><div class="study-image-stage"><img src="' + escape(safeLink(url)) + '" alt="Gráfico da análise: ' + escape(item.titulo) + '"></div>' : '<p>Não foi possível carregar a imagem. Feche o estudo e tente novamente.</p>';
-      media.querySelector('[data-zoom]')?.addEventListener('click', event => {
-        const enlarged = media.querySelector('.study-image-stage').classList.toggle('is-zoomed');
-        event.target.setAttribute('aria-pressed', String(enlarged)); event.target.textContent = enlarged ? 'Ajustar à tela' : 'Ampliar imagem';
-      });
-      });
-    }
+    else if (item.image_path) removeChartViewer = mountTradeChartViewer(media, {review: item, signedImage: image, dialog});
     if (version !== imageVersion) return true;
     detail.querySelector('[data-complete]').addEventListener('click', async event => {
       const button = event.currentTarget, before = done(item); button.disabled = true;
@@ -287,6 +282,7 @@ export function mountStudentStudy(options) {
   async function openSession(id) {
     const item = getData().sessions.find(candidate => String(candidate.id) === String(id)); if (!item) return;
     showView('studentSessionsSection');
+    removeChartViewer?.(); removeChartViewer = null; dialog.classList.remove('study-chart-dialog');
     current = {kind: 'session', key: String(id)}; showDialog(); const version = ++imageVersion;
     dialog.querySelector('[data-kind]').textContent = 'Sua sessão · ' + sessionStage(item);
     detail.innerHTML = '<h2 id="studyDialogTitle">' + escape(titleOfSession(item)) + '</h2><p class="study-detail-meta">' + escape(item.data_sessao ? item.data_sessao.split('-').reverse().join('/') + (item.session_time ? ' às ' + item.session_time.slice(0, 5) + ' · Brasília' : '') : 'Data a combinar') + '</p><div data-media></div>'
