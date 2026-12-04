@@ -28,8 +28,10 @@ export function mountGoalSimulator(root){
   if(!root||root.dataset.goalMounted==='true')return null;
   root.dataset.goalMounted='true';
   const q=id=>root.querySelector('#'+id);
-  const inputIds=['goalTarget','goalRisk','goalRR','goalWinRate','goalTrades','goalFees','goalCurrency'];
+  const pairedIds=['goalRisk','goalRR','goalWinRate','goalTrades'];
+  const otherIds=['goalTarget','goalFees','goalCurrency'];
   const number=id=>{const el=q(id);return el.value.trim()===''?null:Number(el.value);};
+  const exactValid=id=>{const el=q(id+'Exact');return el.validity.valid&&Number.isFinite(number(id+'Exact'));};
   const numberFormat=(n,digits=2)=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits});
   const formatMoney=(n,currency)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
   function write(id,value,raw=null){
@@ -39,20 +41,17 @@ export function mountGoalSimulator(root){
   }
   function update(){
     const currency=q('goalCurrency').value==='BRL'?'BRL':'USD';
-    const state={target:number('goalTarget')??0,risk:number('goalRisk'),rr:number('goalRR'),
-      winRate:number('goalWinRate'),trades:number('goalTrades'),fees:number('goalFees')??0};
+    const state={target:number('goalTarget')??0,risk:number('goalRiskExact'),rr:number('goalRRExact'),
+      winRate:number('goalWinRateExact'),trades:number('goalTradesExact'),fees:number('goalFees')??0};
     const result=simulateMonthlyGoal(state);
     for(const el of root.querySelectorAll('[data-goal-currency]'))el.textContent=currency;
-    q('goalRiskReadout').textContent=formatMoney(state.risk,currency);
-    q('goalRRReadout').textContent=numberFormat(state.rr,1)+':1';
-    q('goalWinRateReadout').textContent=numberFormat(state.winRate,0)+'%';
-    q('goalTradesReadout').textContent=numberFormat(state.trades,0);
+    for(const id of pairedIds)q(id+'Exact').setAttribute('aria-invalid',String(!exactValid(id)));
     const bar=q('goalProgress');
-    const validInputs=inputIds.every(id=>q(id).validity.valid);
+    const validInputs=otherIds.every(id=>q(id).validity.valid)&&pairedIds.every(exactValid);
     if(!result||!validInputs){
       for(const id of ['goalMonthly','goalExpectancy','goalMonthlyR','goalRequired','goalCoverage','goalDifference','goalBreakEven'])write(id,'—');
       q('goalDifferenceLabel').textContent='Diferença para a meta';
-      q('goalStatus').textContent='Confira os parâmetros e informe valores válidos, não negativos.';
+      q('goalStatus').textContent='Confira os parâmetros: preencha os campos numéricos dentro dos limites indicados nas barras.';
       bar.value=0;bar.setAttribute('aria-valuetext','Projeção indisponível');
       return;
     }
@@ -72,13 +71,28 @@ export function mountGoalSimulator(root){
       :difference>=0?'A expectativa do cenário alcança ou supera a meta. Isso não garante o resultado real.'
       :'A expectativa do cenário fica abaixo da meta. Não aumente o risco ou a frequência apenas para atingir o valor.';
   }
-  for(const id of inputIds){
+  for(const id of otherIds){
     q(id).addEventListener('input',update);
     q(id).addEventListener('change',update);
   }
+  for(const id of pairedIds){
+    // Keep the exact field authoritative while typing; invalid or incomplete
+    // entries must not be clamped or silently counted using the last slider value.
+    const slider=q(id),exact=q(id+'Exact');
+    const fromSlider=()=>{exact.value=slider.value;update();};
+    const fromExact=()=>{if(exactValid(id))slider.value=exact.value;update();};
+    exact.value=slider.value;
+    for(const event of ['input','change']){
+      slider.addEventListener(event,fromSlider);
+      exact.addEventListener(event,fromExact);
+    }
+  }
   q('goalReset').addEventListener('click',()=>{
     const ids={target:'goalTarget',risk:'goalRisk',rr:'goalRR',winRate:'goalWinRate',trades:'goalTrades',fees:'goalFees',currency:'goalCurrency'};
-    for(const [name,id] of Object.entries(ids))q(id).value=String(GOAL_DEFAULTS[name]);
+    for(const [name,id] of Object.entries(ids)){
+      q(id).value=String(GOAL_DEFAULTS[name]);
+      if(pairedIds.includes(id))q(id+'Exact').value=q(id).value;
+    }
     update();
   });
   update();

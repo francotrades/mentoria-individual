@@ -41,7 +41,14 @@ test('Uses the diary navigation, explicit zero default, slider inputs and native
   assert.match(html,/diaryFilters"\)\.classList\.toggle\("hidden",name==="goal"\)/);
   assert.match(panel,/id="goalTarget" type="number"[^>]+value="0"/);
   assert.match(panel,/id="goalRisk" type="range"[^>]+value="50"/);
-  for(const id of ['goalRisk','goalRR','goalWinRate','goalTrades'])assert.match(panel,new RegExp('id="'+id+'" type="range"'));
+  for(const [id,step] of Object.entries({goalRisk:'0.01',goalRR:'0.01',goalWinRate:'0.01',goalTrades:'1'})){
+    const slider=panel.match(new RegExp('id="'+id+'" type="range"[^>]+'))[0];
+    const exact=panel.match(new RegExp('id="'+id+'Exact" type="number"[^>]+'))[0];
+    for(const attr of ['min','max','step','value']){
+      assert.equal(slider.match(new RegExp(attr+'="([^"]+)"'))[1],exact.match(new RegExp(attr+'="([^"]+)"'))[1]);
+    }
+    assert.ok(exact.includes('step="'+step+'"'));assert.ok(exact.includes('required'));
+  }
   for(const id of ['goalTarget','goalCurrency','goalRisk','goalRR','goalWinRate','goalTrades','goalFees','goalMonthly','goalExpectancy','goalMonthlyR','goalRequired','goalBreakEven','goalCoverage','goalDifference','goalProgress']){
     assert.match(panel,new RegExp('class="field-help-button"[^>]+aria-controls="'+id+'Help"[^>]+title="[^"]+"'));
     assert.match(panel,new RegExp('id="'+id+'Help" class="field-help-text" hidden'));
@@ -80,8 +87,29 @@ test('Mount updates every live result, compares the editable goal and keeps curr
 test('Reset, blank target and invalid fields are handled without retaining wrong values',()=>{
   const {root,get,change,click}=simulatedRoot();mountGoalSimulator(root);
   change('goalTarget',200);change('goalTrades',20);change('goalRisk',20);click('goalReset');
-  assert.equal(get('goalTarget').value,'0');assert.equal(get('goalRisk').value,'50');assert.equal(get('goalTrades').value,'40');assert.equal(get('goalRequired').textContent,'—');
+  assert.equal(get('goalTarget').value,'0');assert.equal(get('goalRisk').value,'50');assert.equal(get('goalRiskExact').value,'50');assert.equal(get('goalTrades').value,'40');assert.equal(get('goalTradesExact').value,'40');assert.equal(get('goalRequired').textContent,'—');
   change('goalTarget','');assert.equal(get('goalCoverage').textContent,'—');
   get('goalFees').validity.valid=false;change('goalFees',-.1);
   assert.equal(get('goalMonthly').textContent,'—');assert.match(get('goalStatus').textContent,/Confira/);
+});
+
+test('Each manually typed value updates its slider and live estimates; dragging updates the exact input',()=>{
+  const {root,get,change}=simulatedRoot();mountGoalSimulator(root);
+  for(const [id,v] of Object.entries({goalRisk:'47.35',goalRR:'1.85',goalWinRate:'53.25',goalTrades:'37'})){
+    change(id+'Exact',v);assert.equal(get(id).value,v);assert.equal(get(id+'Exact').value,v);
+  }
+  const result=simulateMonthlyGoal({target:0,risk:47.35,rr:1.85,winRate:53.25,trades:37,fees:0});
+  assert.equal(get('goalMonthly').textContent,new Intl.NumberFormat('pt-BR',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(result.monthly));
+  for(const [id,v] of Object.entries({goalRisk:'64.25',goalRR:'2.32',goalWinRate:'48.75',goalTrades:'21'})){
+    change(id,v);assert.equal(get(id+'Exact').value,v);
+  }
+});
+test('Incomplete or out-of-range exact entries never silently use the previous slider value',()=>{
+  const {root,get,change,click}=simulatedRoot();mountGoalSimulator(root);
+  change('goalRiskExact','');assert.equal(get('goalRisk').value,'50');assert.equal(get('goalMonthly').textContent,'—');assert.equal(get('goalRiskExact').getAttribute('aria-invalid'),'true');
+  change('goalRiskExact','125.75');assert.equal(get('goalRisk').value,'125.75');assert.equal(get('goalRiskExact').getAttribute('aria-invalid'),'false');
+  get('goalRiskExact').validity.valid=false;change('goalRiskExact','501');assert.equal(get('goalRisk').value,'125.75');assert.equal(get('goalMonthly').textContent,'—');
+  get('goalRiskExact').validity.valid=true;change('goalRisk','12.34');assert.equal(get('goalRiskExact').value,'12.34');assert.equal(get('goalRiskExact').getAttribute('aria-invalid'),'false');
+  change('goalRRExact','1.25');change('goalWinRateExact','62.5');change('goalTradesExact','28');click('goalReset');
+  for(const [id,v] of Object.entries({goalRisk:'50',goalRR:'2',goalWinRate:'50',goalTrades:'40'})){assert.equal(get(id).value,v);assert.equal(get(id+'Exact').value,v);}
 });
