@@ -35,6 +35,26 @@ export function youtubeVideoId(value) {
 export function safeLink(value) {
   try { const url = new URL(value); return url.protocol === 'https:' ? url.href : ''; } catch { return ''; }
 }
+// Private reviews should open in YouTube, where viewers can use their authorized Google account.
+export function reviewVideoMarkup(value) {
+  const link = safeLink(value);
+  if (!link) return '<p class="study-video-access-note" role="status">Link de vídeo indisponível. Entre em contato com o mentor.</p>';
+  const id = youtubeVideoId(link);
+  let destination = link;
+  if (id) {
+    const source = new URL(link);
+    const watch = new URL('https://www.youtube.com/watch');
+    watch.searchParams.set('v', id);
+    const time = source.searchParams.get('t') || source.searchParams.get('start');
+    if (time && /^(?:\d+|\d+h(?:\d+m)?(?:\d+s)?|\d+m(?:\d+s)?|\d+s)$/.test(time)) watch.searchParams.set('t', time);
+    destination = watch.href;
+  }
+  return '<section class="study-video-access" aria-label="Acessar revisão em vídeo">'
+    + '<span class="study-video-access-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>'
+    + '<div class="study-video-access-copy"><p class="study-video-access-title">Revisão em vídeo</p>'
+    + '<p class="study-video-access-note">' + (id ? 'Assista no YouTube. Se o vídeo for privado, entre com a conta Google autorizada para sua mentoria.' : 'O vídeo será aberto em uma nova aba.') + '</p></div>'
+    + '<a class="study-button study-video-access-link" href="' + escape(destination) + '" target="_blank" rel="noopener noreferrer">' + (id ? '▶ Assistir no YouTube' : '▶ Assistir ao vídeo') + ' ↗</a></section>';
+}
 export function sessionStage(item, today = new Date().toLocaleDateString('en-CA', {timeZone: 'America/Sao_Paulo'})) {
   if (item.youtube_url) return 'Gravação disponível';
   if (item.data_sessao && item.data_sessao >= today) return 'Sessão agendada';
@@ -257,7 +277,7 @@ export function mountStudentStudy(options) {
     renderCards();
     personal.mountEditor(detail.querySelector('[data-personal-editor]'), item.type, item.id);
     const media = detail.querySelector('[data-media]');
-    if (item.type === 'video') renderVideo(media, item.youtube_url, item.titulo);
+    if (item.type === 'video') media.innerHTML = reviewVideoMarkup(item.youtube_url);
     else if (item.image_path) removeChartViewer = mountTradeChartViewer(media, {review: item, signedImage: image, dialog});
     if (version !== imageVersion) return true;
     detail.querySelector('[data-complete]').addEventListener('click', async event => {

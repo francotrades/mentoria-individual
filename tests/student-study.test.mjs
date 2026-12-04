@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterReviews, youtubeVideoId, safeLink, sessionStage, unopenedReviews, reviewState, mentorshipHomeState} from '../assets/student-study.js';
+import {filterReviews, youtubeVideoId, safeLink, reviewVideoMarkup, sessionStage, unopenedReviews, reviewState, mentorshipHomeState} from '../assets/student-study.js';
 const entries = [
   {id: 1, type: 'analysis', titulo: 'Condução no índice', explicacao: 'Gestão de risco na abertura', instrumento: 'Nasdaq', tema: 'Condução'},
   {id: 2, type: 'video', titulo: 'Rompimento', descricao: 'Contexto do dia', instrumento: 'S&P 500', tema: 'Entrada'},
@@ -74,4 +74,23 @@ test('Session availability is separate from the student review and uses explicit
   assert.equal(sessionStage({data_sessao:'2026-11-18'},'2026-11-17'),'Sessão agendada');
   assert.equal(sessionStage({data_sessao:'2026-11-16'},'2026-11-17'),'Gravação em breve');
   assert.equal(sessionStage({},'2026-11-17'),'Aguardando agendamento');
+});
+
+test('Video reviews provide an external, sign-in-aware link instead of a private iframe', () => {
+  for (const url of ['https://www.youtube.com/watch?v=abcdefghijk', 'https://youtu.be/abcdefghijk', 'https://www.youtube-nocookie.com/embed/abcdefghijk', 'https://youtube.com/live/abcdefghijk']) {
+    const markup = reviewVideoMarkup(url);
+    assert.match(markup, /href="https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk"/);
+    assert.match(markup, /target="_blank" rel="noopener noreferrer"/);
+    assert.match(markup, /Assistir no YouTube/);
+    assert.match(markup, /conta Google autorizada/);
+    assert.doesNotMatch(markup, /<iframe/);
+  }
+  assert.match(reviewVideoMarkup('https://youtube.com/embed/abcdefghijk?start=30'), /v=abcdefghijk&amp;t=30/);
+  assert.match(reviewVideoMarkup('https://youtu.be/abcdefghijk?t=1m30s'), /v=abcdefghijk&amp;t=1m30s/);
+  assert.match(reviewVideoMarkup('https://example.test/video'), /href="https:\/\/example\.test\/video"/);
+  assert.match(reviewVideoMarkup('https://example.test/video'), /Assistir ao vídeo/);
+  for (const value of [null, '', 'javascript:alert(1)', 'http://youtube.com/watch?v=abcdefghijk']) {
+    assert.match(reviewVideoMarkup(value), /Link de vídeo indisponível/);
+    assert.doesNotMatch(reviewVideoMarkup(value), /<a\b|<iframe\b/);
+  }
 });

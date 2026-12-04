@@ -163,3 +163,12 @@
 .study-chart-fullscreen .trade-chart-stage,.study-chart-fullscreen .trade-chart-gallery{height:auto;flex:1;min-height:0}
 .study-chart-fullscreen .trade-chart-gallery{overflow:auto}
 @media(max-width:640px){.study-dialog.study-chart-dialog{width:calc(100vw - 8px);max-height:97dvh;padding:10px}.trade-chart-stage{height:48dvh;min-height:180px}.trade-chart-button{font-size:13px;padding:7px 10px;min-height:42px}.trade-chart-gallery{grid-template-columns:1fr}.trade-chart-toolbar{align-items:flex-start}.trade-chart-tabs,.trade-chart-controls{width:100%}.study-chart-fullscreen .trade-chart-stage{min-height:0}}
+
+/* Video reviews open externally so private-video login never blocks the study dialog. */
+.study-video-access{display:flex;align-items:center;gap:18px;padding:24px;border:1px solid #344c3c;border-radius:12px;background:linear-gradient(135deg,#19291f,#142219);margin:0 0 18px}
+.study-video-access-icon{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:14px;background:#213d2b;color:var(--green)}
+.study-video-access-copy{flex:1;min-width:0}
+.study-video-access-title{font-size:16px;font-weight:700;color:#eef7ef;margin:0 0 5px}
+.study-video-access-note{font-size:13px;line-height:1.6;color:#b1c5b8;margin:0;overflow-wrap:anywhere}
+.study-video-access-link{flex:none;white-space:nowrap}
+@media(max-width:640px){.study-video-access{flex-wrap:wrap;gap:14px;padding:18px}.study-video-access-icon{width:44px;height:44px;border-radius:11px}.study-video-access-copy{flex:1 1 calc(100% - 62px)}.study-video-access-link{width:100%;white-space:normal}}
