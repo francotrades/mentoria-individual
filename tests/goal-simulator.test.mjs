@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {GOAL_DEFAULTS,simulateMonthlyGoal,mountGoalSimulator} from '../aluno/diario-de-trade/modules/goal-simulator.js';
 
-const scenario=(changes={})=>simulateMonthlyGoal({...GOAL_DEFAULTS,...changes});
+const scenario=(changes={})=>simulateMonthlyGoal({...GOAL_DEFAULTS,risk:5,...changes});
 test('Default has no goal, but estimates the scenario without inventing a progress percentage',()=>{
-  const d=scenario();
-  assert.equal(GOAL_DEFAULTS.target,0);
-  assert.equal(d.expectancy,2.5);assert.equal(d.monthly,100);assert.equal(d.monthlyR,20);
+  const d=simulateMonthlyGoal(GOAL_DEFAULTS);
+  assert.equal(GOAL_DEFAULTS.target,0);assert.equal(GOAL_DEFAULTS.risk,50);
+  assert.equal(d.expectancy,25);assert.equal(d.monthly,1000);assert.equal(d.monthlyR,20);
   assert.equal(d.requiredTrades,null);assert.equal(d.coverage,null);assert.equal(d.difference,null);
 });
 test('100 target with risk 5, 2:1 and 50% expects 40 trades',()=>{
@@ -40,6 +40,7 @@ test('Uses the diary navigation, explicit zero default, slider inputs and native
   assert.match(html,/mountGoalSimulator\(\$\("screen-goal"\)\)/);
   assert.match(html,/diaryFilters"\)\.classList\.toggle\("hidden",name==="goal"\)/);
   assert.match(panel,/id="goalTarget" type="number"[^>]+value="0"/);
+  assert.match(panel,/id="goalRisk" type="range"[^>]+value="50"/);
   for(const id of ['goalRisk','goalRR','goalWinRate','goalTrades'])assert.match(panel,new RegExp('id="'+id+'" type="range"'));
   for(const id of ['goalTarget','goalCurrency','goalRisk','goalRR','goalWinRate','goalTrades','goalFees','goalMonthly','goalExpectancy','goalMonthlyR','goalRequired','goalBreakEven','goalCoverage','goalDifference','goalProgress']){
     assert.match(panel,new RegExp('class="field-help-button"[^>]+aria-controls="'+id+'Help"[^>]+title="[^"]+"'));
@@ -59,7 +60,7 @@ function simulatedRoot(){
     elements.set(id,el);return el;
   };
   for(const [match,id] of panel.matchAll(/\bid="([^"]+)"/g))if(!elements.has(id))create(id);
-  for(const [id,value] of Object.entries({goalTarget:0,goalRisk:5,goalRR:2,goalWinRate:50,goalTrades:40,goalFees:0,goalCurrency:'USD'}))elements.get(id).value=String(value);
+  for(const [id,value] of Object.entries({goalTarget:0,goalRisk:50,goalRR:2,goalWinRate:50,goalTrades:40,goalFees:0,goalCurrency:'USD'}))elements.get(id).value=String(value);
   const currencyTokens=[{textContent:'USD'}];
   const root={dataset:{},querySelector(s){return elements.get(s.slice(1))},querySelectorAll(s){return s==='[data-goal-currency]'?currencyTokens:[]}};
   const get=id=>elements.get(id);
@@ -68,8 +69,8 @@ function simulatedRoot(){
 }
 test('Mount updates every live result, compares the editable goal and keeps currency consistent',()=>{
   const {root,get,change,currencyTokens}=simulatedRoot();mountGoalSimulator(root);
-  assert.equal(get('goalMonthly').textContent.replace(/\s/g,''),'US$100,00');assert.equal(get('goalRequired').textContent,'—');assert.equal(get('goalCoverage').textContent,'—');assert.equal(get('goalProgress').value,0);
-  change('goalTarget',100);assert.equal(get('goalRequired').textContent,'40');assert.equal(get('goalCoverage').textContent,'100,0%');assert.equal(get('goalProgress').value,100);
+  assert.equal(get('goalMonthly').textContent.replace(/\s/g,''),'US$1.000,00');assert.equal(get('goalRequired').textContent,'—');assert.equal(get('goalCoverage').textContent,'—');assert.equal(get('goalProgress').value,0);
+  change('goalRisk',5);change('goalTarget',100);assert.equal(get('goalRequired').textContent,'40');assert.equal(get('goalCoverage').textContent,'100,0%');assert.equal(get('goalProgress').value,100);
   change('goalFees',.5);assert.equal(get('goalRequired').textContent,'50');assert.equal(get('goalCoverage').textContent,'80,0%');assert.equal(get('goalProgress').value,80);
   assert.equal(get('goalDifferenceLabel').textContent,'Falta na projeção');
   change('goalCurrency','BRL','change');assert.equal(currencyTokens[0].textContent,'BRL');assert.match(get('goalMonthly').textContent,/R\$\s*80,00/);
@@ -79,7 +80,7 @@ test('Mount updates every live result, compares the editable goal and keeps curr
 test('Reset, blank target and invalid fields are handled without retaining wrong values',()=>{
   const {root,get,change,click}=simulatedRoot();mountGoalSimulator(root);
   change('goalTarget',200);change('goalTrades',20);change('goalRisk',20);click('goalReset');
-  assert.equal(get('goalTarget').value,'0');assert.equal(get('goalRisk').value,'5');assert.equal(get('goalTrades').value,'40');assert.equal(get('goalRequired').textContent,'—');
+  assert.equal(get('goalTarget').value,'0');assert.equal(get('goalRisk').value,'50');assert.equal(get('goalTrades').value,'40');assert.equal(get('goalRequired').textContent,'—');
   change('goalTarget','');assert.equal(get('goalCoverage').textContent,'—');
   get('goalFees').validity.valid=false;change('goalFees',-.1);
   assert.equal(get('goalMonthly').textContent,'—');assert.match(get('goalStatus').textContent,/Confira/);

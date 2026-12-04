@@ -1,5 +1,5 @@
 // Educational monthly target simulator. Pure calculations + a local-only UI.
-export const GOAL_DEFAULTS=Object.freeze({target:0,risk:5,rr:2,winRate:50,trades:40,fees:0,currency:'USD'});
+export const GOAL_DEFAULTS=Object.freeze({target:0,risk:50,rr:2,winRate:50,trades:40,fees:0,currency:'USD'});
 export function simulateMonthlyGoal({target,risk,rr,winRate,trades,fees}){
   if(![target,risk,rr,winRate,trades,fees].every(Number.isFinite)||
      target<0||risk<=0||rr<=0||winRate<0||winRate>100||
